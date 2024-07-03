@@ -17,5 +17,6 @@ contract Strategy is Ownable {
 
     constructor(address _manager) {
         manager = _manager;
+        owner = msg.sender;
     }
 }
