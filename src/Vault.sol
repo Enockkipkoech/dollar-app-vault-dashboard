@@ -30,14 +30,18 @@ contract Vault is Ownable {
         _;
     }
 
-    function deposit(address token, uint256 amount) external onlyAllowedTokens(token) {
+    function deposit(
+        address token,
+        uint256 amount
+    ) external onlyAllowedTokens(token) {
         IERC20(token).transferFrom(msg.sender, address(this), amount);
 
         balances[msg.sender][token] += amount;
     }
 
     function withdraw(address token, uint256 amount) external {
-        if (balances[msg.sender][token] < amount) revert Vault_InsufficientBalance();
+        if (balances[msg.sender][token] < amount)
+            revert Vault_InsufficientBalance();
 
         IERC20(token).transfer(msg.sender, amount);
     }
@@ -46,7 +50,9 @@ contract Vault is Ownable {
         allowedTokens[token] = true;
     }
 
-    function removeAllowedToken(address token) external onlyOwner onlyAllowedTokens(token) {
+    function removeAllowedToken(
+        address token
+    ) external onlyOwner onlyAllowedTokens(token) {
         allowedTokens[token] = false;
     }
 
@@ -54,12 +60,13 @@ contract Vault is Ownable {
         strategies[strategy] = true;
     }
 
-    function depositToStrategy(address investor, address token, uint256 amount)
-        external
-        onlyAllowedTokens(token)
-        onlyStrategy(msg.sender)
-    {
-        if (balances[investor][token] < amount) revert Vault_InsufficientBalance();
+    function depositToStrategy(
+        address investor,
+        address token,
+        uint256 amount
+    ) external onlyAllowedTokens(token) onlyStrategy(msg.sender) {
+        if (balances[investor][token] < amount)
+            revert Vault_InsufficientBalance();
 
         balances[investor][token] -= amount;
 
