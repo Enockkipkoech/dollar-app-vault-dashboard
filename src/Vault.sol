@@ -4,7 +4,19 @@ pragma solidity >=0.8.26;
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+interface IUniswapV2Router02 {
+    function swapExactTokensForTokensSupportingFeeOnTransferTokens(
+        uint amountIn,
+        uint amountOutMin,
+        address[] calldata path,
+        address to,
+        uint deadline
+    ) external;
+}
+
 contract Vault is Ownable {
+    IUniswapV2Router02 public uniswapRouter;
+    address public WBNB;
     mapping(address => bool) public allowedTokens;
 
     // Account => Token => Amount
@@ -17,7 +29,14 @@ contract Vault is Ownable {
     error Vault_InsufficientBalance();
     error Vault_StrategyNotAllowed();
 
-    constructor() Ownable(msg.sender) {}
+    event Log(string message);
+    event LogAddress(string message, address addr);
+    event LogUint(string message, uint256 value);
+
+    constructor(address _router, address _wbnb) Ownable(msg.sender) {
+        uniswapRouter = IUniswapV2Router02(_router);
+        WBNB = _wbnb;
+    }
 
     // modifiers
     modifier onlyAllowedTokens(address token) {
@@ -71,5 +90,89 @@ contract Vault is Ownable {
         balances[investor][token] -= amount;
 
         IERC20(token).transfer(msg.sender, amount);
+    }
+
+    //  helper functions to swap tokens
+
+    function swapTokens(
+        address _tokenIn,
+        address _tokenOut,
+        uint256 _amountIn
+    ) external {
+        require(_amountIn > 0, "AmountIn must be greater than 0");
+
+        emit Log("Starting transferFrom");
+        bool successTransfer = IERC20(_tokenIn).transferFrom(
+            msg.sender,
+            address(this),
+            _amountIn
+        );
+        require(successTransfer, "TransferFrom failed");
+        emit Log("TransferFrom completed");
+
+        emit Log("Starting approve");
+        bool successApprove = IERC20(_tokenIn).approve(
+            address(uniswapRouter),
+            type(uint256).max
+        );
+
+        require(successApprove, "Approve failed");
+        emit Log("Approve completed");
+
+        uint256 _deadline = block.timestamp + 1 minutes;
+
+        address[] memory path;
+        if (_tokenIn == WBNB || _tokenOut == WBNB) {
+            path = new address[](2);
+            path[0] = _tokenIn;
+            path[1] = _tokenOut;
+        } else {
+            path = new address[](3);
+            path[0] = _tokenIn;
+            path[1] = WBNB;
+            path[2] = _tokenOut;
+        }
+        emit Log(uint256ToString(_amountIn));
+        emit Log(
+            "Starting swapExactTokensForTokensSupportingFeeOnTransferTokens"
+        );
+        try
+            uniswapRouter.swapExactTokensForTokensSupportingFeeOnTransferTokens(
+                _amountIn,
+                0,
+                path,
+                msg.sender,
+                _deadline
+            )
+        {
+            emit Log("Swap completed successfully");
+        } catch Error(string memory reason) {
+            emit Log(reason);
+            revert("Swap failed");
+        } catch (bytes memory /* lowLevelData */) {
+            emit Log("Swap failed with low-level error");
+            revert("Swap failed");
+        }
+    }
+
+    function uint256ToString(
+        uint256 value
+    ) internal pure returns (string memory) {
+        if (value == 0) {
+            return "0";
+        }
+        uint256 temp = value;
+        uint256 digits;
+        while (temp != 0) {
+            digits++;
+            temp /= 10;
+        }
+        bytes memory buffer = new bytes(digits);
+        while (value != 0) {
+            digits -= 1;
+            buffer[digits] = bytes1(uint8(48 + uint256(value % 10)));
+            value /= 10;
+        }
+        return string(buffer);
     }
 }
