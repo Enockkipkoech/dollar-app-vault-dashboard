@@ -44,12 +44,18 @@ contract BaseTest is Test {
 
     function setUp() public virtual {
         vm.deal(deployer, 100 ether);
+        vm.deal(contributor1Address, 100 ether);
+        vm.deal(contributor2Address, 100 ether);
+        vm.deal(manager, 1000 ether);
 
         // Assign USDC and USDT contracts
         tokenA = IERC20(usdcAddress);
         tokenB = IERC20(usdtAddress);
 
         // Ensure the deployer has sufficient USDC and USDT for testing
+        dealWithForkedToken(deployer, usdcAddress, 1e30);
+        dealWithForkedToken(deployer, usdtAddress, 1e30);
+        // Deploy vault and strategy contracts
         vm.startPrank(deployer);
         _vault = new Vault(PANCAKE_SWAP_ROUTER_V2, WBNB);
         asset = IERC20(usdtAddress);
@@ -63,19 +69,25 @@ contract BaseTest is Test {
             strategyPeriod
         );
 
-        // If using a forked network, ensure the deployer has enough USDC and USDT
-        dealWithForkedToken(deployer, usdcAddress, 1e30);
-        dealWithForkedToken(deployer, usdtAddress, 1e30);
-
         vm.stopPrank();
-        vm.deal(manager, 1000 ether);
+
+        vm.startPrank(contributor1Address);
+        // Ensure the contributors have sufficient USDC and USDT for testing
+        dealWithForkedToken(contributor1Address, usdcAddress, 1e30);
+        dealWithForkedToken(contributor1Address, usdtAddress, 1e30);
+        vm.stopPrank();
+        vm.startPrank(contributor2Address);
+        // Ensure the contributors have sufficient USDC and USDT for testing
+        dealWithForkedToken(contributor2Address, usdcAddress, 1e30);
+        dealWithForkedToken(contributor2Address, usdtAddress, 1e30);
+        vm.stopPrank();
     }
 
     function dealWithForkedToken(
         address to,
         address token,
         uint256 amount
-    ) internal {
+    ) public {
         vm.store(token, keccak256(abi.encode(to, uint256(2))), bytes32(amount));
     }
 }

@@ -59,4 +59,22 @@ contract VaultTest is BaseTest {
             "Token B balance should increase"
         );
     }
+
+    function test_deposit() public {
+        uint256 amountIn = 1e4;
+
+        vm.startPrank(deployer);
+
+        tokenA.approve(address(_vault), amountIn);
+
+        _vault.setAllowedToken(address(tokenA));
+        assertTrue(_vault.allowedTokens(address(tokenA)));
+
+        _vault.deposit(address(tokenA), amountIn);
+
+        uint256 finalTokenABalance = _vault.balances(deployer, address(tokenA));
+
+        assertEq(finalTokenABalance, amountIn, "Token amount deposited");
+        vm.stopPrank();
+    }
 }

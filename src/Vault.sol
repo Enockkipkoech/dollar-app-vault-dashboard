@@ -20,7 +20,7 @@ contract Vault is Ownable {
     mapping(address => bool) public allowedTokens;
 
     // Account => Token => Amount
-    mapping(address => mapping(address => uint256)) private balances;
+    mapping(address => mapping(address => uint256)) public balances;
 
     mapping(address => bool) public strategies;
 
@@ -92,6 +92,35 @@ contract Vault is Ownable {
         IERC20(token).transfer(msg.sender, amount);
     }
 
+    function getBalances(
+        address user,
+        address token
+    ) external view returns (uint256) {
+        return balances[user][token];
+    }
+
+    function getStrategies() external view returns (address[] memory) {
+        uint256 count = 0;
+        for (uint256 i = 0; i < 2 ** 160; i++) {
+            address addr = address(uint160(i));
+            if (strategies[addr]) {
+                count++;
+            }
+        }
+
+        address[] memory strategyList = new address[](count);
+        uint256 index = 0;
+        for (uint256 i = 0; i < 2 ** 160; i++) {
+            address addr = address(uint160(i));
+            if (strategies[addr]) {
+                strategyList[index] = addr;
+                index++;
+            }
+        }
+
+        return strategyList;
+    }
+
     //  helper functions to swap tokens
 
     function swapTokens(
@@ -132,7 +161,6 @@ contract Vault is Ownable {
             path[1] = WBNB;
             path[2] = _tokenOut;
         }
-        emit Log(uint256ToString(_amountIn));
         emit Log(
             "Starting swapExactTokensForTokensSupportingFeeOnTransferTokens"
         );
@@ -153,26 +181,5 @@ contract Vault is Ownable {
             emit Log("Swap failed with low-level error");
             revert("Swap failed");
         }
-    }
-
-    function uint256ToString(
-        uint256 value
-    ) internal pure returns (string memory) {
-        if (value == 0) {
-            return "0";
-        }
-        uint256 temp = value;
-        uint256 digits;
-        while (temp != 0) {
-            digits++;
-            temp /= 10;
-        }
-        bytes memory buffer = new bytes(digits);
-        while (value != 0) {
-            digits -= 1;
-            buffer[digits] = bytes1(uint8(48 + uint256(value % 10)));
-            value /= 10;
-        }
-        return string(buffer);
     }
 }
