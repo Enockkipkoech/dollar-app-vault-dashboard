@@ -60,7 +60,7 @@ contract VaultTest is BaseTest {
         );
     }
 
-    function test_deposit() public {
+    function test_deposit_and_check_token_balance() public {
         uint256 amountIn = 1e4;
 
         vm.startPrank(deployer);
