@@ -24,6 +24,10 @@ contract Vault is Ownable {
 
     mapping(address => bool) public strategies;
 
+    mapping(address => address[]) private tokenUsers;
+    // Mapping to track if a user is already in the tokenUsers list
+    mapping(address => mapping(address => bool)) private isUserTracked;
+
     // Errors
     error Vault_TokenNotAllowed(address token);
     error Vault_InsufficientBalance();
@@ -53,9 +57,17 @@ contract Vault is Ownable {
         address token,
         uint256 amount
     ) external onlyAllowedTokens(token) {
+        require(amount > 0, "Amount must be greater than 0");
+
         IERC20(token).transferFrom(msg.sender, address(this), amount);
 
         balances[msg.sender][token] += amount;
+
+        // Track the user if they haven't been tracked yet
+        if (!isUserTracked[msg.sender][token]) {
+            tokenUsers[token].push(msg.sender);
+            isUserTracked[msg.sender][token] = true;
+        }
     }
 
     function withdraw(address token, uint256 amount) external {
@@ -97,6 +109,19 @@ contract Vault is Ownable {
         address token
     ) external view returns (uint256) {
         return balances[user][token];
+    }
+
+    function tokenBalances(
+        address token
+    ) external view returns (address[] memory, uint256[] memory) {
+        address[] memory users = tokenUsers[token];
+        uint256[] memory balancesArray = new uint256[](users.length);
+
+        for (uint256 i = 0; i < users.length; i++) {
+            balancesArray[i] = balances[users[i]][token];
+        }
+
+        return (users, balancesArray);
     }
 
     function getStrategies() external view returns (address[] memory) {

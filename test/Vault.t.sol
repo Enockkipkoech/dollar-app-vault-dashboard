@@ -12,8 +12,7 @@ contract VaultTest is BaseTest {
 
     function test_if_vault_was_created() public {
         vm.startPrank(deployer);
-        console.log("Vault address: ", address(_vault));
-        console.log("Strategy address: ", address(_strategy));
+        assertTrue(address(_vault) != address(0), "Vault contract was created");
         vm.stopPrank();
     }
 
@@ -25,14 +24,9 @@ contract VaultTest is BaseTest {
     }
 
     function test_token_swap() public {
-        // Set up the initial balances
         uint256 initialTokenABalance = tokenA.balanceOf(deployer);
         uint256 initialTokenBBalance = tokenB.balanceOf(deployer);
-        uint256 amountIn = 3e4; // 1,000 TKA
-
-        console.log("Deployer Token A Balance: ", initialTokenABalance);
-        console.log("Deployer Token B Balance: ", initialTokenBBalance);
-
+        uint256 amountIn = 3e4;
         // Approve TokenSwap contract to spend deployer's tokens
         vm.startPrank(deployer);
         tokenA.approve(address(_vault), amountIn);
@@ -44,10 +38,6 @@ contract VaultTest is BaseTest {
         // Check the final balances
         uint256 finalTokenABalance = tokenA.balanceOf(deployer);
         uint256 finalTokenBBalance = tokenB.balanceOf(deployer);
-
-        console.log("Deployer Token A Balance: ", finalTokenABalance);
-        console.log("Deployer Token B Balance: ", finalTokenBBalance);
-
         // Verify the swap was successful
         assertEq(
             finalTokenABalance,
@@ -76,5 +66,28 @@ contract VaultTest is BaseTest {
 
         assertEq(finalTokenABalance, amountIn, "Token amount deposited");
         vm.stopPrank();
+    }
+
+    function test_deposit_and_check_token_balances() public {
+        uint256 amountIn = 1e4;
+
+        vm.startPrank(deployer);
+
+        tokenA.approve(address(_vault), amountIn);
+
+        _vault.setAllowedToken(address(tokenA));
+        assertTrue(_vault.allowedTokens(address(tokenA)));
+
+        _vault.deposit(address(tokenA), amountIn);
+
+        uint256 finalTokenABalance = _vault.balances(deployer, address(tokenA));
+
+        assertEq(finalTokenABalance, amountIn, "Token amount deposited");
+
+        (address[] memory users, uint256[] memory balances) = _vault
+            .tokenBalances(address(tokenA));
+        assertEq(users.length, 1, "One user");
+        assertEq(users[0], deployer);
+        assertEq(balances[0], 1e4);
     }
 }
