@@ -53,8 +53,8 @@ contract BaseTest is Test {
         tokenB = IERC20(usdtAddress);
 
         // Ensure the deployer has sufficient USDC and USDT for testing
-        dealWithForkedToken(deployer, usdcAddress, 1e30);
-        dealWithForkedToken(deployer, usdtAddress, 1e30);
+        dealWithForkedToken(deployer, usdcAddress, 5e30);
+        dealWithForkedToken(deployer, usdtAddress, 5e30);
         // Deploy vault and strategy contracts
         vm.startPrank(deployer);
         _vault = new Vault(PANCAKE_SWAP_ROUTER_V2, WBNB);

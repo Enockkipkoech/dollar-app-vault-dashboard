@@ -60,11 +60,28 @@ contract VaultTest is BaseTest {
         _vault.setAllowedToken(address(tokenA));
         assertTrue(_vault.allowedTokens(address(tokenA)));
 
-        _vault.deposit(address(tokenA), amountIn);
+        string memory leverage = "1x";
+        string memory userId = "user1-121212122";
+        string memory userName = "Omambia";
+        uint256 lockPeriod = 10;
+        address userWallet = deployer;
+        _vault.deposit(
+            address(tokenA),
+            amountIn,
+            userName,
+            leverage,
+            userId,
+            lockPeriod,
+            userWallet
+        );
 
         uint256 finalTokenABalance = _vault.balances(deployer, address(tokenA));
 
         assertEq(finalTokenABalance, amountIn, "Token amount deposited");
+
+        address[] memory traders = _vault.getCopyTradeAddresses();
+
+        assertEq(traders.length, 1, "One trader should be in the list");
         vm.stopPrank();
     }
 
@@ -78,16 +95,77 @@ contract VaultTest is BaseTest {
         _vault.setAllowedToken(address(tokenA));
         assertTrue(_vault.allowedTokens(address(tokenA)));
 
-        _vault.deposit(address(tokenA), amountIn);
+        string memory leverage = "1x";
+        string memory userId = "user1-121212122";
+        string memory userName = "Omambia";
+        uint256 lockPeriod = 10;
+        address userWallet = deployer;
+        _vault.deposit(
+            address(tokenA),
+            amountIn,
+            userName,
+            leverage,
+            userId,
+            lockPeriod,
+            userWallet
+        );
+
+        uint256 finalTokenABalance = _vault.balances(deployer, address(tokenA));
+
+        assertEq(finalTokenABalance, amountIn, "Token amount deposited");
+    }
+
+    function test_users_copy_trading() public {
+        uint256 amountIn = 1e4;
+
+        vm.startPrank(deployer);
+
+        tokenA.approve(address(_vault), type(uint256).max);
+
+        _vault.setAllowedToken(address(tokenA));
+        assertTrue(_vault.allowedTokens(address(tokenA)));
+
+        string memory leverage = "1x";
+        string memory userId = "user1-121212122";
+        string memory userName = "Omambia";
+        uint256 lockPeriod = 10;
+        address userWallet = deployer;
+        _vault.deposit(
+            address(tokenA),
+            amountIn,
+            userName,
+            leverage,
+            userId,
+            lockPeriod,
+            userWallet
+        );
 
         uint256 finalTokenABalance = _vault.balances(deployer, address(tokenA));
 
         assertEq(finalTokenABalance, amountIn, "Token amount deposited");
 
-        (address[] memory users, uint256[] memory balances) = _vault
-            .tokenBalances(address(tokenA));
-        assertEq(users.length, 1, "One user");
-        assertEq(users[0], deployer);
-        assertEq(balances[0], 1e4);
+        _vault.deposit(
+            address(tokenA),
+            amountIn,
+            userName,
+            leverage,
+            userId,
+            lockPeriod,
+            userWallet
+        );
+        address[] memory traders = _vault.getCopyTradeAddresses();
+
+        uint256 finalTokenABalance1 = _vault.balances(
+            deployer,
+            address(tokenA)
+        );
+
+        assertEq(
+            finalTokenABalance1,
+            amountIn + amountIn,
+            "Token amount 2nd deposit"
+        );
+        assertEq(traders.length, 1, "One trader should be in the list");
+        vm.stopPrank();
     }
 }

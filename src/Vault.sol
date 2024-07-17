@@ -22,7 +22,27 @@ contract Vault is Ownable {
     // Account => Token => Amount
     mapping(address => mapping(address => uint256)) public balances;
 
+    enum CopyTradeStatus {
+        ACTIVE,
+        PENDING,
+        COMPLETED
+    }
+
+    struct CopyTrade {
+        address token;
+        uint256 amount;
+        string userName;
+        string leverage;
+        string userId;
+        uint256 lockPeriod;
+        uint256 startDate;
+        address userWallet;
+        CopyTradeStatus status;
+    }
+
     mapping(address => bool) public strategies;
+    mapping(address => CopyTrade) public copyTrades;
+    address[] public copyTradeAddresses;
 
     mapping(address => address[]) private tokenUsers;
     // Mapping to track if a user is already in the tokenUsers list
@@ -55,7 +75,12 @@ contract Vault is Ownable {
 
     function deposit(
         address token,
-        uint256 amount
+        uint256 amount,
+        string memory userName,
+        string memory leverage,
+        string memory userId,
+        uint256 lockPeriod,
+        address userWallet
     ) external onlyAllowedTokens(token) {
         require(amount > 0, "Amount must be greater than 0");
 
@@ -63,18 +88,48 @@ contract Vault is Ownable {
 
         balances[msg.sender][token] += amount;
 
-        // Track the user if they haven't been tracked yet
-        if (!isUserTracked[msg.sender][token]) {
-            tokenUsers[token].push(msg.sender);
-            isUserTracked[msg.sender][token] = true;
+        // Check if copy trade already exists for the same token
+        if (copyTrades[msg.sender].token == token) {
+            // Update existing copy trade
+            copyTrades[msg.sender].amount += amount;
+        } else {
+            // Create a new copy trade
+            copyTrades[msg.sender] = CopyTrade(
+                token,
+                amount,
+                userName,
+                leverage,
+                userId,
+                lockPeriod,
+                block.timestamp,
+                userWallet,
+                CopyTradeStatus.PENDING
+            );
+            copyTradeAddresses.push(msg.sender);
         }
     }
 
-    function withdraw(address token, uint256 amount) external {
+    function withdraw(
+        address token,
+        uint256 amount,
+        string memory leverage
+    ) external {
         if (balances[msg.sender][token] < amount)
             revert Vault_InsufficientBalance();
 
         IERC20(token).transfer(msg.sender, amount);
+
+        // get copy trades by leverage
+        for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
+            address addr = address(uint160(i));
+            if (
+                keccak256(abi.encodePacked(copyTrades[addr].leverage)) ==
+                keccak256(abi.encodePacked(leverage))
+            ) {
+                // update the status of the copy trade
+                copyTrades[addr].status = CopyTradeStatus.ACTIVE;
+            }
+        }
     }
 
     function setAllowedToken(address token) external onlyOwner {
@@ -111,17 +166,22 @@ contract Vault is Ownable {
         return balances[user][token];
     }
 
-    function tokenBalances(
-        address token
-    ) external view returns (address[] memory, uint256[] memory) {
-        address[] memory users = tokenUsers[token];
-        uint256[] memory balancesArray = new uint256[](users.length);
+    function getCopiedTrades(
+        address user
+    ) external view returns (CopyTrade memory) {
+        return copyTrades[user];
+    }
 
-        for (uint256 i = 0; i < users.length; i++) {
-            balancesArray[i] = balances[users[i]][token];
+    function getCopyTrades() external view returns (CopyTrade[] memory) {
+        CopyTrade[] memory trades = new CopyTrade[](copyTradeAddresses.length);
+        for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
+            trades[i] = copyTrades[copyTradeAddresses[i]];
         }
+        return trades;
+    }
 
-        return (users, balancesArray);
+    function getCopyTradeAddresses() external view returns (address[] memory) {
+        return copyTradeAddresses;
     }
 
     function getStrategies() external view returns (address[] memory) {
