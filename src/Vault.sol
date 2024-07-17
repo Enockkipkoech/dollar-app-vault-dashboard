@@ -21,6 +21,7 @@ contract Vault is Ownable {
 
     // Account => Token => Amount
     mapping(address => mapping(address => uint256)) public balances;
+    uint256 public totalBalance;
 
     enum CopyTradeStatus {
         ACTIVE,
@@ -43,6 +44,7 @@ contract Vault is Ownable {
     mapping(address => bool) public strategies;
     mapping(address => CopyTrade) public copyTrades;
     address[] public copyTradeAddresses;
+    address public manager;
 
     // Errors
     error Vault_TokenNotAllowed(address token);
@@ -64,9 +66,19 @@ contract Vault is Ownable {
         _;
     }
 
+    modifier onlyManager() {
+        if (msg.sender != manager) revert Vault_StrategyNotAllowed();
+        _;
+    }
+
     constructor(address _router, address _wbnb) Ownable(msg.sender) {
         uniswapRouter = IUniswapV2Router02(_router);
         WBNB = _wbnb;
+        manager = msg.sender;
+    }
+
+    function setManager(address _manager) external onlyOwner {
+        manager = _manager;
     }
 
     function setAllowedToken(address token) external onlyOwner {
@@ -118,6 +130,7 @@ contract Vault is Ownable {
         IERC20(token).transferFrom(msg.sender, address(this), amount);
 
         balances[msg.sender][token] += amount;
+        totalBalance += amount;
 
         // Check if copy trade already exists for the same token
         if (copyTrades[msg.sender].token == token) {
@@ -142,11 +155,11 @@ contract Vault is Ownable {
 
     function withdraw(
         address token,
+        address to,
         uint256 amount,
         string memory leverage
     ) external {
-        if (balances[msg.sender][token] < amount)
-            revert Vault_InsufficientBalance();
+        if (totalBalance < amount) revert Vault_InsufficientBalance();
 
         // get copy trades by leverage
         for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
@@ -160,7 +173,8 @@ contract Vault is Ownable {
             }
         }
         // transfer the amounts after you have updated the copy traders status
-        IERC20(token).transfer(msg.sender, amount);
+        IERC20(token).transfer(to, amount);
+        totalBalance -= amount;
     }
 
     // stragegy functions
