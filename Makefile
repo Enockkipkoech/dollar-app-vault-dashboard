@@ -24,8 +24,8 @@ snapshot :; forge snapshot
 anvil :; anvil --fork-url $(BSC_RPC_URL)
 
 # use the "@" to hide the command from your shell 
-mainnet :; @forge script script/Swapping.s.sol:SwappingScript --rpc-url $(BSC_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast -vvvv
-goerli :; @forge script script/Swapping.s.sol:SwappingScript --rpc-url $(GOERLI_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast -vvvv
-simulate :; @forge script script/Swapping.s.sol:SwappingScript --rpc-url $(BSC_RPC_URL)  -vvvv
+mainnet :; @forge script script/Vault.s.sol:VaultScript --rpc-url $(BSC_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --etherscan-api-key $(ETHERSCAN_API_KEY) --verify -vvvv
+testnet :; @forge script script/Vault.s.sol:VaultScript --rpc-url $(TEST_BSC_RPC_URL) --private-key $(PRIVATE_KEY) --broadcast --etherscan-api-key $(ETHERSCAN_API_KEY) --verify -vvvv
+simulate :; @forge script script/Vault.s.sol:VaultScript --rpc-url $(BSC_RPC_URL)  -vvv
 
 test :; @forge test -vvvv  --rpc-url $(BSC_RPC_URL) --gas-report

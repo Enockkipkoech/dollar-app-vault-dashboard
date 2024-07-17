@@ -44,10 +44,6 @@ contract Vault is Ownable {
     mapping(address => CopyTrade) public copyTrades;
     address[] public copyTradeAddresses;
 
-    mapping(address => address[]) private tokenUsers;
-    // Mapping to track if a user is already in the tokenUsers list
-    mapping(address => mapping(address => bool)) private isUserTracked;
-
     // Errors
     error Vault_TokenNotAllowed(address token);
     error Vault_InsufficientBalance();
@@ -57,12 +53,7 @@ contract Vault is Ownable {
     event LogAddress(string message, address addr);
     event LogUint(string message, uint256 value);
 
-    constructor(address _router, address _wbnb) Ownable(msg.sender) {
-        uniswapRouter = IUniswapV2Router02(_router);
-        WBNB = _wbnb;
-    }
-
-    // modifiers
+    //  modifiers
     modifier onlyAllowedTokens(address token) {
         if (!allowedTokens[token]) revert Vault_TokenNotAllowed(token);
         _;
@@ -73,7 +64,47 @@ contract Vault is Ownable {
         _;
     }
 
-    function deposit(
+    constructor(address _router, address _wbnb) Ownable(msg.sender) {
+        uniswapRouter = IUniswapV2Router02(_router);
+        WBNB = _wbnb;
+    }
+
+    function setAllowedToken(address token) external onlyOwner {
+        allowedTokens[token] = true;
+    }
+
+    function removeAllowedToken(
+        address token
+    ) external onlyOwner onlyAllowedTokens(token) {
+        allowedTokens[token] = false;
+    }
+
+    function getBalances(
+        address user,
+        address token
+    ) external view returns (uint256) {
+        return balances[user][token];
+    }
+
+    function getCopiedTrades(
+        address user
+    ) external view returns (CopyTrade memory) {
+        return copyTrades[user];
+    }
+
+    function getCopyTrades() external view returns (CopyTrade[] memory) {
+        CopyTrade[] memory trades = new CopyTrade[](copyTradeAddresses.length);
+        for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
+            trades[i] = copyTrades[copyTradeAddresses[i]];
+        }
+        return trades;
+    }
+
+    function getCopyTradeAddresses() external view returns (address[] memory) {
+        return copyTradeAddresses;
+    }
+
+    function makeCopyTrade(
         address token,
         uint256 amount,
         string memory userName,
@@ -117,8 +148,6 @@ contract Vault is Ownable {
         if (balances[msg.sender][token] < amount)
             revert Vault_InsufficientBalance();
 
-        IERC20(token).transfer(msg.sender, amount);
-
         // get copy trades by leverage
         for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
             address addr = address(uint160(i));
@@ -130,18 +159,11 @@ contract Vault is Ownable {
                 copyTrades[addr].status = CopyTradeStatus.ACTIVE;
             }
         }
+        // transfer the amounts after you have updated the copy traders status
+        IERC20(token).transfer(msg.sender, amount);
     }
 
-    function setAllowedToken(address token) external onlyOwner {
-        allowedTokens[token] = true;
-    }
-
-    function removeAllowedToken(
-        address token
-    ) external onlyOwner onlyAllowedTokens(token) {
-        allowedTokens[token] = false;
-    }
-
+    // stragegy functions
     function addStrategy(address strategy) external onlyOwner {
         strategies[strategy] = true;
     }
@@ -157,31 +179,6 @@ contract Vault is Ownable {
         balances[investor][token] -= amount;
 
         IERC20(token).transfer(msg.sender, amount);
-    }
-
-    function getBalances(
-        address user,
-        address token
-    ) external view returns (uint256) {
-        return balances[user][token];
-    }
-
-    function getCopiedTrades(
-        address user
-    ) external view returns (CopyTrade memory) {
-        return copyTrades[user];
-    }
-
-    function getCopyTrades() external view returns (CopyTrade[] memory) {
-        CopyTrade[] memory trades = new CopyTrade[](copyTradeAddresses.length);
-        for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
-            trades[i] = copyTrades[copyTradeAddresses[i]];
-        }
-        return trades;
-    }
-
-    function getCopyTradeAddresses() external view returns (address[] memory) {
-        return copyTradeAddresses;
     }
 
     function getStrategies() external view returns (address[] memory) {

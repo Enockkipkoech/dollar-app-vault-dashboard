@@ -4,6 +4,7 @@ pragma solidity >=0.8.26;
 import {console} from "forge-std/Test.sol";
 import {BaseTest} from "./BaseTest.sol";
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {Vault} from "../src/Vault.sol";
 
 contract VaultTest is BaseTest {
     function setUp() public override {
@@ -65,7 +66,7 @@ contract VaultTest is BaseTest {
         string memory userName = "Omambia";
         uint256 lockPeriod = 10;
         address userWallet = deployer;
-        _vault.deposit(
+        _vault.makeCopyTrade(
             address(tokenA),
             amountIn,
             userName,
@@ -100,7 +101,7 @@ contract VaultTest is BaseTest {
         string memory userName = "Omambia";
         uint256 lockPeriod = 10;
         address userWallet = deployer;
-        _vault.deposit(
+        _vault.makeCopyTrade(
             address(tokenA),
             amountIn,
             userName,
@@ -130,7 +131,7 @@ contract VaultTest is BaseTest {
         string memory userName = "Omambia";
         uint256 lockPeriod = 10;
         address userWallet = deployer;
-        _vault.deposit(
+        _vault.makeCopyTrade(
             address(tokenA),
             amountIn,
             userName,
@@ -144,7 +145,7 @@ contract VaultTest is BaseTest {
 
         assertEq(finalTokenABalance, amountIn, "Token amount deposited");
 
-        _vault.deposit(
+        _vault.makeCopyTrade(
             address(tokenA),
             amountIn,
             userName,
@@ -166,6 +167,11 @@ contract VaultTest is BaseTest {
             "Token amount 2nd deposit"
         );
         assertEq(traders.length, 1, "One trader should be in the list");
+
+        Vault.CopyTrade[] memory copyTraders = _vault.getCopyTrades();
+
+        assertEq(copyTraders.length, 1, "One trader should be in the list");
+
         vm.stopPrank();
     }
 }
