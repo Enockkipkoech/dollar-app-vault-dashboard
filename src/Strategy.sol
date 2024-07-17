@@ -51,26 +51,35 @@ contract Strategy is IStrategy, Ownable {
     }
 
     modifier checkInvestmentPeriod(address investor, address token) {
-        if (investments[investor][token].startDate + investmentPeriod > block.timestamp) {
+        if (
+            investments[investor][token].startDate + investmentPeriod >
+            block.timestamp
+        ) {
             revert Strategy_InvestmentPeriodNotReached();
         }
         _;
     }
 
-    function invest(address investor, address asset, uint256 amount) external onlyManager {
+    function invest(
+        address investor,
+        address asset,
+        uint256 amount
+    ) external onlyManager {
         IVault(vault).depositToStrategy(investor, asset, amount);
 
         investments[investor][asset].amount += amount;
     }
 
-    function withdrawInvestment(address investor, address asset, uint256 amount)
-        external
-        onlyManager
-        checkInvestmentPeriod(investor, asset)
-    {
-        if (investments[investor][asset].amount < amount) revert Strategy_InsufficientBalance(investor, asset);
+    function withdrawInvestment(
+        address investor,
+        address asset,
+        uint256 amount
+    ) external onlyManager checkInvestmentPeriod(investor, asset) {
+        if (investments[investor][asset].amount < amount)
+            revert Strategy_InsufficientBalance(investor, asset);
 
-        if (IERC20(asset).balanceOf(address(this)) < amount) revert Strategy_NotEnoughBalanceToWithdraw();
+        if (IERC20(asset).balanceOf(address(this)) < amount)
+            revert Strategy_NotEnoughBalanceToWithdraw();
 
         IERC20(asset).transfer(vault, amount);
     }
