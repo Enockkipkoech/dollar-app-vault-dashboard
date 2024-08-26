@@ -22,6 +22,7 @@ contract Vault is Ownable {
     // Account => Token => Amount
     mapping(address => mapping(address => uint256)) public balances;
     uint256 public totalBalance;
+    address[] public copyTradeAddresses;
 
     enum CopyTradeStatus {
         ACTIVE,
@@ -41,9 +42,7 @@ contract Vault is Ownable {
         CopyTradeStatus status;
     }
 
-    mapping(address => bool) public strategies;
-    mapping(address => CopyTrade) public copyTrades;
-    address[] public copyTradeAddresses;
+    mapping(address => CopyTrade[]) public copyTrades;
     address public manager;
 
     // Errors
@@ -55,14 +54,9 @@ contract Vault is Ownable {
     event LogAddress(string message, address addr);
     event LogUint(string message, uint256 value);
 
-    //  modifiers
+    // modifiers
     modifier onlyAllowedTokens(address token) {
         if (!allowedTokens[token]) revert Vault_TokenNotAllowed(token);
-        _;
-    }
-
-    modifier onlyStrategy(address _strategy) {
-        if (!strategies[_strategy]) revert Vault_StrategyNotAllowed();
         _;
     }
 
@@ -98,22 +92,48 @@ contract Vault is Ownable {
         return balances[user][token];
     }
 
-    function getCopiedTrades(
-        address user
-    ) external view returns (CopyTrade memory) {
-        return copyTrades[user];
-    }
-
-    function getCopyTrades() external view returns (CopyTrade[] memory) {
-        CopyTrade[] memory trades = new CopyTrade[](copyTradeAddresses.length);
+    function getAllCopyTrades() external view returns (CopyTrade[] memory) {
+        uint256 totalTrades = 0;
         for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
-            trades[i] = copyTrades[copyTradeAddresses[i]];
+            totalTrades += copyTrades[copyTradeAddresses[i]].length;
         }
-        return trades;
+
+        CopyTrade[] memory allTrades = new CopyTrade[](totalTrades);
+        uint256 index = 0;
+
+        for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
+            CopyTrade[] storage trades = copyTrades[copyTradeAddresses[i]];
+            for (uint256 j = 0; j < trades.length; j++) {
+                allTrades[index] = trades[j];
+                index++;
+            }
+        }
+
+        return allTrades;
     }
 
     function getCopyTradeAddresses() external view returns (address[] memory) {
         return copyTradeAddresses;
+    }
+
+    function getCopyTrades() external view returns (CopyTrade[] memory) {
+        uint256 totalTrades = 0;
+        for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
+            totalTrades += copyTrades[copyTradeAddresses[i]].length;
+        }
+
+        CopyTrade[] memory allTrades = new CopyTrade[](totalTrades);
+        uint256 index = 0;
+
+        for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
+            CopyTrade[] storage trades = copyTrades[copyTradeAddresses[i]];
+            for (uint256 j = 0; j < trades.length; j++) {
+                allTrades[index] = trades[j];
+                index++;
+            }
+        }
+
+        return allTrades;
     }
 
     function makeCopyTrade(
@@ -132,13 +152,9 @@ contract Vault is Ownable {
         balances[msg.sender][token] += amount;
         totalBalance += amount;
 
-        // Check if copy trade already exists for the same token
-        if (copyTrades[msg.sender].token == token) {
-            // Update existing copy trade
-            copyTrades[msg.sender].amount += amount;
-        } else {
-            // Create a new copy trade
-            copyTrades[msg.sender] = CopyTrade(
+        // Create a new copy trade
+        copyTrades[msg.sender].push(
+            CopyTrade(
                 token,
                 amount,
                 userName,
@@ -148,7 +164,11 @@ contract Vault is Ownable {
                 block.timestamp,
                 userWallet,
                 CopyTradeStatus.PENDING
-            );
+            )
+        );
+
+        // Add user to copyTradeAddresses if not already present
+        if (copyTrades[msg.sender].length == 1) {
             copyTradeAddresses.push(msg.sender);
         }
     }
@@ -162,14 +182,14 @@ contract Vault is Ownable {
         if (totalBalance < amount) revert Vault_InsufficientBalance();
 
         // get copy trades by leverage
-        for (uint256 i = 0; i < copyTradeAddresses.length; i++) {
-            address addr = address(uint160(i));
+        for (uint256 i = 0; i < copyTrades[msg.sender].length; i++) {
             if (
-                keccak256(abi.encodePacked(copyTrades[addr].leverage)) ==
-                keccak256(abi.encodePacked(leverage))
+                keccak256(
+                    abi.encodePacked(copyTrades[msg.sender][i].leverage)
+                ) == keccak256(abi.encodePacked(leverage))
             ) {
                 // update the status of the copy trade
-                copyTrades[addr].status = CopyTradeStatus.ACTIVE;
+                copyTrades[msg.sender][i].status = CopyTradeStatus.ACTIVE;
             }
         }
         // transfer the amounts after you have updated the copy traders status
@@ -177,48 +197,7 @@ contract Vault is Ownable {
         totalBalance -= amount;
     }
 
-    // stragegy functions
-    function addStrategy(address strategy) external onlyOwner {
-        strategies[strategy] = true;
-    }
-
-    function depositToStrategy(
-        address investor,
-        address token,
-        uint256 amount
-    ) external onlyAllowedTokens(token) onlyStrategy(msg.sender) {
-        if (balances[investor][token] < amount)
-            revert Vault_InsufficientBalance();
-
-        balances[investor][token] -= amount;
-
-        IERC20(token).transfer(msg.sender, amount);
-    }
-
-    function getStrategies() external view returns (address[] memory) {
-        uint256 count = 0;
-        for (uint256 i = 0; i < 2 ** 160; i++) {
-            address addr = address(uint160(i));
-            if (strategies[addr]) {
-                count++;
-            }
-        }
-
-        address[] memory strategyList = new address[](count);
-        uint256 index = 0;
-        for (uint256 i = 0; i < 2 ** 160; i++) {
-            address addr = address(uint160(i));
-            if (strategies[addr]) {
-                strategyList[index] = addr;
-                index++;
-            }
-        }
-
-        return strategyList;
-    }
-
-    //  helper functions to swap tokens
-
+    // helper functions to swap tokens
     function swapTokens(
         address _tokenIn,
         address _tokenOut,

@@ -154,6 +154,17 @@ contract VaultTest is BaseTest {
             lockPeriod,
             userWallet
         );
+
+        // add another copy trade
+        _vault.makeCopyTrade(
+            address(tokenA),
+            amountIn,
+            userName,
+            leverage,
+            userId,
+            lockPeriod,
+            userWallet
+        );
         address[] memory traders = _vault.getCopyTradeAddresses();
 
         uint256 finalTokenABalance1 = _vault.balances(
@@ -161,16 +172,22 @@ contract VaultTest is BaseTest {
             address(tokenA)
         );
 
+        // the user has made 3 copy trades
+
         assertEq(
             finalTokenABalance1,
-            amountIn + amountIn,
+            amountIn + amountIn + amountIn,
             "Token amount 2nd deposit"
         );
         assertEq(traders.length, 1, "One trader should be in the list");
 
         Vault.CopyTrade[] memory copyTraders = _vault.getCopyTrades();
 
-        assertEq(copyTraders.length, 1, "One trader should be in the list");
+        assertEq(
+            copyTraders.length,
+            3,
+            "There must be 3 copy trades in the list"
+        );
 
         vm.stopPrank();
     }

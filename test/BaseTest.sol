@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.13;
 
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {Test, console} from "forge-std/Test.sol";
 import {Strategy} from "../src/Strategy.sol";
 import {Vault} from "../src/Vault.sol";
-import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import {AccountManager} from "../src/AccountManager.sol";
 
 contract BaseTest is Test {
     Strategy public _strategy;
     Vault public _vault;
     IERC20 public asset;
+    AccountManager public _account;
 
+    uint256 transactionFee;
     address public deployer =
         address(0xF977814e90dA44bFA03b6295A0616a897441aceC); // WHALE A
     address public manager =
@@ -47,10 +50,13 @@ contract BaseTest is Test {
         vm.deal(contributor1Address, 100 ether);
         vm.deal(contributor2Address, 100 ether);
         vm.deal(manager, 1000 ether);
+        transactionFee = 3;
 
         // Assign USDC and USDT contracts
         tokenA = IERC20(usdcAddress);
         tokenB = IERC20(usdtAddress);
+
+        _account = new AccountManager(transactionFee);
 
         // Ensure the deployer has sufficient USDC and USDT for testing
         dealWithForkedToken(deployer, usdcAddress, 5e30);
